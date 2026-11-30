@@ -1,142 +1,690 @@
-
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en-IN">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#111827" />
-  <title>ASSET | Asset Management System</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <title>ASSET — Asset Management & Daily Operations</title>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { font-family: Inter, sans-serif; background: #f5f0e6; color: #202938; }
-    .app { display: flex; min-height: 100vh; }
-    aside { width: 250px; background: #111827; color: white; padding: 28px 18px; flex-shrink: 0; }
-    .brand { font-size: 26px; font-weight: 800; letter-spacing: 3px; padding: 0 14px 35px; }
-    .brand span { color: #d9bd83; }
-    .nav-label { color: #8490a1; font-size: 10px; letter-spacing: 2px; padding: 15px; }
-    .nav-item { display: block; width: 100%; border: 0; background: transparent; color: #b9c1cc; text-align: left; padding: 13px 15px; margin: 4px 0; border-radius: 9px; cursor: pointer; font-size: 13px; }
-    .nav-item:hover, .nav-item.active { background: #283447; color: #e5cb98; }
-    main { flex: 1; min-width: 0; padding: 30px 36px; }
-    header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 35px; gap: 15px; }
-    header h1 { font-size: 25px; }
-    header p { font-size: 12px; color: #818997; margin-top: 6px; }
-    .profile { background: #e8dfce; padding: 11px 16px; border-radius: 10px; font-size: 12px; font-weight: 600; }
-    .welcome { background: #172235; color: #fff; border-radius: 15px; padding: 28px; margin-bottom: 25px; }
-    .welcome h2 { font-size: 23px; margin-bottom: 9px; }
-    .welcome p { color: #bdc7d3; font-size: 13px; }
-    .stats { display: grid; grid-template-columns: repeat(4,1fr); gap: 17px; margin-bottom: 25px; }
-    .card { background: #fffdf8; padding: 22px; border: 1px solid #e8e1d4; border-radius: 13px; }
-    .card small { color: #858b94; font-size: 12px; }
-    .number { font-size: 29px; font-weight: 800; margin-top: 12px; }
-    .section { background: #fffdf8; border: 1px solid #e8e1d4; border-radius: 13px; padding: 22px; margin-bottom: 22px; }
-    .section-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; gap: 10px; }
-    .section h3 { font-size: 15px; }
-    button.primary { background: #172235; color: #f2dfb9; border: 0; padding: 11px 17px; border-radius: 8px; cursor: pointer; }
-    table { width: 100%; border-collapse: collapse; text-align: left; }
-    th { color: #858b94; font-size: 11px; font-weight: 600; padding: 13px 10px; border-bottom: 1px solid #eee8dc; }
-    td { padding: 16px 10px; font-size: 12px; border-bottom: 1px solid #f0ece4; }
-    .status { background: #e5f3e8; color: #347449; padding: 6px 10px; border-radius: 20px; font-size: 10px; }
-    .status.warning { background: #fff0d8; color: #986319; }
-    .content-page { display: none; }
-    .content-page.active { display: block; }
-    .empty { text-align: center; padding: 45px 10px; color: #858b94; font-size: 13px; }
-    @media(max-width:900px) { .stats { grid-template-columns: repeat(2,1fr); } aside { width: 205px; } main { padding: 22px; } }
-    @media(max-width:600px) { .app { display:block; } aside { width:100%; padding:15px; } .brand { padding:5px 10px 15px; } .nav-label { display:none; } .nav-item { display:inline-block; width:auto; padding:10px; } main { padding:18px; } .stats { grid-template-columns: repeat(2,1fr); gap:10px; } header h1 { font-size:20px; } .table-wrap { overflow-x:auto; } }
+    :root {
+      --bg: #f4f6fb;
+      --surface: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --border: #e2e8f0;
+      --success-bg: #dcfce7;
+      --success-text: #166534;
+      --warn-bg: #fef3c7;
+      --warn-text: #92400e;
+      --danger-bg: #fee2e2;
+      --danger-text: #991b1b;
+      --radius: 12px;
+      --shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.08), 0 4px 10px -2px rgba(15, 23, 42, 0.04);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+
+    /* Top Navigation */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: 0.85rem 1.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      font-weight: 700;
+      font-size: 1.15rem;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-badge {
+      background: var(--primary);
+      color: #fff;
+      font-size: 0.75rem;
+      padding: 0.2rem 0.5rem;
+      border-radius: 6px;
+      font-weight: 700;
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    /* Buttons & Dropdown */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      padding: 0.55rem 0.95rem;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 0.9rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+
+    .btn:hover {
+      background: #f8fafc;
+      border-color: #cbd5e1;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+
+    .btn-primary:hover {
+      background: var(--primary-hover);
+      border-color: var(--primary-hover);
+    }
+
+    .dropdown {
+      position: relative;
+    }
+
+    .caret {
+      transition: transform 0.2s ease;
+      font-size: 0.75rem;
+    }
+
+    .dropdown.open .caret {
+      transform: rotate(180deg);
+    }
+
+    .dropdown-menu {
+      position: absolute;
+      right: 0;
+      top: calc(100% + 8px);
+      min-width: 225px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 0.4rem;
+      opacity: 0;
+      visibility: hidden;
+      transform: translateY(-6px) scale(0.98);
+      transform-origin: top right;
+      transition: opacity 0.16s ease, transform 0.16s ease, visibility 0.16s;
+      z-index: 50;
+    }
+
+    .dropdown.open .dropdown-menu {
+      opacity: 1;
+      visibility: visible;
+      transform: translateY(0) scale(1);
+    }
+
+    .dropdown-item {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      padding: 0.6rem 0.75rem;
+      border: none;
+      background: transparent;
+      color: var(--text);
+      font-size: 0.88rem;
+      text-align: left;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+
+    .dropdown-item:hover {
+      background: #f1f5f9;
+    }
+
+    .dropdown-divider {
+      height: 1px;
+      background: var(--border);
+      margin: 0.35rem 0;
+    }
+
+    /* Main Container */
+    .container {
+      max-width: 1120px;
+      margin: 1.75rem auto;
+      padding: 0 1.25rem 2.5rem;
+    }
+
+    .page-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .page-header h1 {
+      font-size: 1.55rem;
+      letter-spacing: -0.02em;
+    }
+
+    .page-header p {
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    /* Stats Grid */
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.15rem 1.25rem;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+
+    .stat-label {
+      font-size: 0.82rem;
+      color: var(--muted);
+      font-weight: 500;
+    }
+
+    .stat-value {
+      font-size: 1.65rem;
+      font-weight: 700;
+      margin-top: 0.25rem;
+    }
+
+    /* Toolbar & Table */
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      justify-content: space-between;
+      margin-bottom: 1rem;
+    }
+
+    .input,
+    .select {
+      padding: 0.55rem 0.8rem;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      background: var(--surface);
+      color: var(--text);
+      font-size: 0.9rem;
+    }
+
+    .input {
+      min-width: 240px;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+    }
+
+    th,
+    td {
+      padding: 0.85rem 1rem;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+    }
+
+    th {
+      background: #f8fafc;
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    .pill {
+      display: inline-block;
+      padding: 0.2rem 0.6rem;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+    }
+
+    .pill-active {
+      background: var(--success-bg);
+      color: var(--success-text);
+    }
+
+    .pill-maintenance {
+      background: var(--warn-bg);
+      color: var(--warn-text);
+    }
+
+    .pill-retired {
+      background: var(--danger-bg);
+      color: var(--danger-text);
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+      z-index: 60;
+    }
+
+    .modal-backdrop.show {
+      display: flex;
+    }
+
+    .modal {
+      width: 100%;
+      max-width: 440px;
+      background: var(--surface);
+      border-radius: var(--radius);
+      padding: 1.35rem;
+      box-shadow: var(--shadow);
+    }
+
+    .modal h2 {
+      font-size: 1.15rem;
+      margin-bottom: 1rem;
+    }
+
+    .form-group {
+      margin-bottom: 0.9rem;
+    }
+
+    .form-group label {
+      display: block;
+      font-size: 0.84rem;
+      font-weight: 500;
+      margin-bottom: 0.35rem;
+    }
+
+    .form-group .input,
+    .form-group .select {
+      width: 100%;
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 0.6rem;
+      margin-top: 1.1rem;
+    }
+
+    @media (max-width: 640px) {
+      .topbar {
+        padding: 0.75rem 1rem;
+      }
+      .input {
+        min-width: 100%;
+      }
+    }
   </style>
 </head>
 <body>
-<div class="app">
-  <aside>
-    <div class="brand">AS<span>SET</span></div>
-    <div class="nav-label">MAIN MENU</div>
-    <button class="nav-item active" onclick="showPage('dashboard',this)">▦ Dashboard</button>
-    <button class="nav-item" onclick="showPage('assets',this)">▣ Asset Register</button>
-    <button class="nav-item" onclick="showPage('assignment',this)">⇄ Asset Assignment</button>
-    <button class="nav-item" onclick="showPage('tracking',this)">⌖ Asset Tracking</button>
-    <div class="nav-label">MANAGEMENT</div>
-    <button class="nav-item" onclick="showPage('employees',this)">♙ Employees</button>
-    <button class="nav-item" onclick="showPage('tasks',this)">☷ Task Management</button>
-    <button class="nav-item" onclick="showPage('reports',this)">▤ Reports</button>
-    <button class="nav-item" onclick="showPage('settings',this)">⚙ Settings</button>
-  </aside>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-badge">ASSET</span>
+      <span>Asset Daily</span>
+    </div>
 
-  <main>
-    <header>
-      <div>
-        <h1 id="pageTitle">Dashboard</h1>
-        <p>Asset Management System / Overview</p>
-      </div>
-      <div class="profile">ADMINISTRATOR ▾</div>
-    </header>
+    <div class="topbar-actions">
+      <!-- Working Dropdown Button -->
+      <div class="dropdown" id="quickActionsDropdown">
+        <button
+          type="button"
+          class="btn"
+          id="dropdownToggle"
+          aria-expanded="false"
+          aria-haspopup="menu"
+        >
+          <span>Quick Actions</span>
+          <span class="caret" aria-hidden="true">▼</span>
+        </button>
 
-    <div id="dashboard" class="content-page active">
-      <div class="welcome">
-        <h2>Welcome to ASSET.</h2>
-        <p>Manage, monitor and track all your business assets from one place.</p>
-      </div>
-      <div class="stats">
-        <div class="card"><small>Total Assets</small><div class="number" id="total">0</div></div>
-        <div class="card"><small>Assigned Assets</small><div class="number" id="assigned">0</div></div>
-        <div class="card"><small>Available Assets</small><div class="number" id="available">0</div></div>
-        <div class="card"><small>Maintenance</small><div class="number" id="maintenance">0</div></div>
-      </div>
-      <div class="section">
-        <div class="section-head"><h3>Recent Assets</h3><button class="primary" onclick="showPage('assets',document.querySelectorAll('.nav-item')[1])">View All</button></div>
-        <div class="table-wrap">
-          <table><thead><tr><th>ASSET ID</th><th>ASSET NAME</th><th>CATEGORY</th><th>STATUS</th></tr></thead>
-          <tbody id="recentAssets"><tr><td colspan="4" class="empty">No assets registered yet.</td></tr></tbody></table>
+        <div class="dropdown-menu" role="menu" aria-labelledby="dropdownToggle">
+          <button type="button" class="dropdown-item" role="menuitem" data-action="open-modal">
+            <span>+ Add New Asset</span>
+            <span>⌘N</span>
+          </button>
+          <button type="button" class="dropdown-item" role="menuitem" data-action="filter-maintenance">
+            <span>Maintenance Queue</span>
+          </button>
+          <button type="button" class="dropdown-item" role="menuitem" data-action="reset-filters">
+            <span>Show All Assets</span>
+          </button>
+          <div class="dropdown-divider"></div>
+          <button type="button" class="dropdown-item" role="menuitem" data-action="export-csv">
+            <span>Export CSV</span>
+          </button>
         </div>
       </div>
-    </div>
 
-    <div id="assets" class="content-page">
-      <div class="section">
-        <div class="section-head"><h3>Asset Register</h3><button class="primary" onclick="addAsset()">+ Add New Asset</button></div>
-        <div class="table-wrap"><table><thead><tr><th>ID</th><th>NAME</th><th>CATEGORY</th><th>LOCATION</th><th>STATUS</th></tr></thead><tbody id="assetList"></tbody></table></div>
+      <button type="button" class="btn btn-primary" id="addAssetBtn">+ New Asset</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="page-header">
+      <div>
+        <h1>Asset Inventory</h1>
+        <p>Track equipment, assignment status, and daily check-ins</p>
       </div>
     </div>
 
-    <div id="assignment" class="content-page"><div class="section"><h3>Asset Assignment</h3><div class="empty">Asset assignment module – setup pending.</div></div></div>
-    <div id="tracking" class="content-page"><div class="section"><h3>Asset Tracking</h3><div class="empty">Asset tracking module – setup pending.</div></div></div>
-    <div id="employees" class="content-page"><div class="section"><h3>Employee Management</h3><div class="empty">Employee module – setup pending.</div></div></div>
-    <div id="tasks" class="content-page"><div class="section"><h3>Task Management</h3><div class="empty">Task management module – setup pending.</div></div></div>
-    <div id="reports" class="content-page"><div class="section"><h3>Reports & Analytics</h3><div class="empty">Reports module – setup pending.</div></div></div>
-    <div id="settings" class="content-page"><div class="section"><h3>Settings</h3><div class="empty">Application settings.</div></div></div>
-  </main>
-</div>
+    <section class="stats" id="statsGrid">
+      <div class="card">
+        <div class="stat-label">Total Assets</div>
+        <div class="stat-value" id="statTotal">0</div>
+      </div>
+      <div class="card">
+        <div class="stat-label">Active</div>
+        <div class="stat-value" id="statActive">0</div>
+      </div>
+      <div class="card">
+        <div class="stat-label">In Maintenance</div>
+        <div class="stat-value" id="statMaintenance">0</div>
+      </div>
+      <div class="card">
+        <div class="stat-label">Total Value</div>
+        <div class="stat-value" id="statValue">₹0</div>
+      </div>
+    </section>
 
-<script>
-  const assets = [];
-  function showPage(page, button) {
-    document.querySelectorAll('.content-page').forEach(p=>p.classList.remove('active'));
-    document.getElementById(page).classList.add('active');
-    document.querySelectorAll('.nav-item').forEach(b=>b.classList.remove('active'));
-    if(button) button.classList.add('active');
-    document.getElementById('pageTitle').textContent = page.charAt(0).toUpperCase()+page.slice(1);
-  }
-  function addAsset() {
-    const name = prompt('Enter asset name:');
-    if(!name || !name.trim()) return;
-    const category = prompt('Enter category:') || 'Other';
-    const location = prompt('Enter location:') || 'Not specified';
-    assets.push({id:'AST-'+String(assets.length+1).padStart(3,'0'),name:name.trim(),category,location,status:'Available'});
-    renderAssets();
-  }
-  function renderAssets() {
-    document.getElementById('total').textContent=assets.length;
-    document.getElementById('assigned').textContent=assets.filter(a=>a.status==='Assigned').length;
-    document.getElementById('available').textContent=assets.filter(a=>a.status==='Available').length;
-    document.getElementById('maintenance').textContent=assets.filter(a=>a.status==='Maintenance').length;
-    const rows=assets.map(a=>`<tr><td>${a.id}</td><td>${escapeHTML(a.name)}</td><td>${escapeHTML(a.category)}</td><td>${escapeHTML(a.location)}</td><td><span class="status">${a.status}</span></td></tr>`).join('');
-    document.getElementById('assetList').innerHTML=rows || '<tr><td colspan="5" class="empty">No assets found.</td></tr>';
-    document.getElementById('recentAssets').innerHTML=assets.slice(-5).reverse().map(a=>`<tr><td>${a.id}</td><td>${escapeHTML(a.name)}</td><td>${escapeHTML(a.category)}</td><td><span class="status">${a.status}</span></td></tr>`).join('') || '<tr><td colspan="4" class="empty">No assets registered yet.</td></tr>';
-  }
-  function escapeHTML(value) {
-    return String(value).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  }
-</script>
+    <div class="toolbar">
+      <input
+        type="search"
+        id="searchInput"
+        class="input"
+        placeholder="Search by name, tag, or assignee..."
+      />
+      <select id="statusFilter" class="select" aria-label="Filter by status">
+        <option value="all">All Statuses</option>
+        <option value="Active">Active</option>
+        <option value="Maintenance">Maintenance</option>
+        <option value="Retired">Retired</option>
+      </select>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Asset Tag</th>
+            <th>Name</th>
+            <th>Assigned To</th>
+            <th>Value</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody id="assetTableBody"></tbody>
+      </table>
+    </div>
+  </main>
+
+  <!-- Add Asset Modal -->
+  <div class="modal-backdrop" id="assetModal" aria-hidden="true">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <h2 id="modalTitle">Add New Asset</h2>
+      <form id="assetForm">
+        <div class="form-group">
+          <label for="assetTag">Asset Tag</label>
+          <input type="text" id="assetTag" class="input" placeholder="AST-104" required />
+        </div>
+        <div class="form-group">
+          <label for="assetName">Asset Name</label>
+          <input type="text" id="assetName" class="input" placeholder="MacBook Air M3" required />
+        </div>
+        <div class="form-group">
+          <label for="assetAssignee">Assigned To</label>
+          <input type="text" id="assetAssignee" class="input" placeholder="Unassigned" required />
+        </div>
+        <div class="form-group">
+          <label for="assetValue">Value (₹)</label>
+          <input type="number" id="assetValue" class="input" min="0" step="1" placeholder="85000" required />
+        </div>
+        <div class="form-group">
+          <label for="assetStatus">Status</label>
+          <select id="assetStatus" class="select">
+            <option value="Active">Active</option>
+            <option value="Maintenance">Maintenance</option>
+            <option value="Retired">Retired</option>
+          </select>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn" id="cancelModalBtn">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Asset</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const state = {
+      assets: [
+        { tag: "AST-101", name: "Dell Latitude 5440", assignee: "Rohan Verma", value: 78000, status: "Active" },
+        { tag: "AST-102", name: "Canon imageCLASS MF264dw", assignee: "Front Desk", value: 24500, status: "Active" },
+        { tag: "AST-103", name: "HP LaserJet Pro", assignee: "Operations", value: 19000, status: "Maintenance" }
+      ],
+      search: "",
+      status: "all"
+    };
+
+    const dropdown = document.getElementById("quickActionsDropdown");
+    const dropdownToggle = document.getElementById("dropdownToggle");
+    const modal = document.getElementById("assetModal");
+    const assetForm = document.getElementById("assetForm");
+    const searchInput = document.getElementById("searchInput");
+    const statusFilter = document.getElementById("statusFilter");
+    const tableBody = document.getElementById("assetTableBody");
+
+    function setDropdownOpen(open) {
+      dropdown.classList.toggle("open", open);
+      dropdownToggle.setAttribute("aria-expanded", String(open));
+    }
+
+    dropdownToggle.addEventListener("click", (e) => {
+      e.stopPropagation();
+      setDropdownOpen(!dropdown.classList.contains("open"));
+    });
+
+    document.addEventListener("click", (e) => {
+      if (!dropdown.contains(e.target)) {
+        setDropdownOpen(false);
+      }
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        setDropdownOpen(false);
+        closeModal();
+      }
+    });
+
+    function openModal() {
+      modal.classList.add("show");
+      modal.setAttribute("aria-hidden", "false");
+      document.getElementById("assetTag").focus();
+    }
+
+    function closeModal() {
+      modal.classList.remove("show");
+      modal.setAttribute("aria-hidden", "true");
+      assetForm.reset();
+    }
+
+    document.getElementById("addAssetBtn").addEventListener("click", openModal);
+    document.getElementById("cancelModalBtn").addEventListener("click", closeModal);
+    modal.addEventListener("click", (e) => {
+      if (e.target === modal) closeModal();
+    });
+
+    function exportCSV() {
+      const headers = ["Tag,Name,Assignee,Value,Status"];
+      const rows = state.assets.map((a) =>
+        [a.tag, a.name, a.assignee, a.value, a.status]
+          .map((val) => `"${String(val).replaceAll('"', '""')}"`)
+          .join(",")
+      );
+      const blob = new Blob([headers.concat(rows).join("\n")], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "assets.csv";
+      link.click();
+      URL.revokeObjectURL(url);
+    }
+
+    dropdown.querySelectorAll(".dropdown-item").forEach((item) => {
+      item.addEventListener("click", () => {
+        const action = item.dataset.action;
+        setDropdownOpen(false);
+
+        if (action === "open-modal") {
+          openModal();
+        } else if (action === "filter-maintenance") {
+          state.status = "Maintenance";
+          statusFilter.value = "Maintenance";
+          render();
+        } else if (action === "reset-filters") {
+          state.search = "";
+          state.status = "all";
+          searchInput.value = "";
+          statusFilter.value = "all";
+          render();
+        } else if (action === "export-csv") {
+          exportCSV();
+        }
+      });
+    });
+
+    assetForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      state.assets.unshift({
+        tag: document.getElementById("assetTag").value.trim(),
+        name: document.getElementById("assetName").value.trim(),
+        assignee: document.getElementById("assetAssignee").value.trim(),
+        value: Number(document.getElementById("assetValue").value) || 0,
+        status: document.getElementById("assetStatus").value
+      });
+      closeModal();
+      render();
+    });
+
+    searchInput.addEventListener("input", (e) => {
+      state.search = e.target.value.trim().toLowerCase();
+      render();
+    });
+
+    statusFilter.addEventListener("change", (e) => {
+      state.status = e.target.value;
+      render();
+    });
+
+    function formatINR(num) {
+      return new Intl.NumberFormat("en-IN", {
+        style: "currency",
+        currency: "INR",
+        maximumFractionDigits: 0
+      }).format(num);
+    }
+
+    function statusPillClass(status) {
+      if (status === "Active") return "pill-active";
+      if (status === "Maintenance") return "pill-maintenance";
+      return "pill-retired";
+    }
+
+    function renderStats() {
+      document.getElementById("statTotal").textContent = state.assets.length;
+      document.getElementById("statActive").textContent = state.assets.filter((a) => a.status === "Active").length;
+      document.getElementById("statMaintenance").textContent = state.assets.filter((a) => a.status === "Maintenance").length;
+      const totalVal = state.assets.reduce((sum, a) => sum + Number(a.value || 0), 0);
+      document.getElementById("statValue").textContent = formatINR(totalVal);
+    }
+
+    function renderTable() {
+      const filtered = state.assets.filter((a) => {
+        const matchesStatus = state.status === "all" || a.status === state.status;
+        const matchesSearch =
+          !state.search ||
+          a.tag.toLowerCase().includes(state.search) ||
+          a.name.toLowerCase().includes(state.search) ||
+          a.assignee.toLowerCase().includes(state.search);
+        return matchesStatus && matchesSearch;
+      });
+
+      if (!filtered.length) {
+        tableBody.innerHTML = `<tr><td colspan="5" style="text-align:center;color:#64748b;padding:1.5rem;">Koi matching asset nahi mila.</td></tr>`;
+        return;
+      }
+
+      tableBody.innerHTML = filtered
+        .map(
+          (a) => `
+          <tr>
+            <td><strong>${a.tag}</strong></td>
+            <td>${a.name}</td>
+            <td>${a.assignee}</td>
+            <td>${formatINR(a.value)}</td>
+            <td><span class="pill ${statusPillClass(a.status)}">${a.status}</span></td>
+          </tr>
+        `
+        )
+        .join("");
+    }
+
+    function render() {
+      renderStats();
+      renderTable();
+    }
+
+    render();
+  </script>
 </body>
 </html>
