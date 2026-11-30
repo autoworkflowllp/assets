@@ -617,6 +617,27 @@
   </header>
 
   <main class="container">
+    <section class="card" style="margin-bottom:1.25rem;">
+      <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0.75rem;">
+        <div>
+          <h2 style="margin-bottom:0.2rem;">Google Sheet Live Sync</h2>
+          <p class="spec-meta" style="margin-top:0;">
+            Connects to your Apps Script Web App across <strong>Employees</strong>, <strong>Assets</strong>, <strong>ServiceAndIncidents</strong>, <strong>RepairAndReplacement</strong>, and <strong>OffboardingAudit</strong>.
+          </p>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:0.5rem;align-items:center;">
+          <input
+            type="url"
+            id="sheetWebAppUrl"
+            class="control"
+            style="width:320px;max-width:100%;"
+            placeholder="https://script.google.com/macros/s/.../exec"
+          />
+          <button type="button" class="btn btn-sm btn-primary" id="saveSheetUrlBtn">Save & Pull</button>
+          <button type="button" class="btn btn-sm" id="pushAllSheetBtn">Push All</button>
+        </div>
+      </div>
+    </section>
     <section class="hero-banner">
       <div>
         <h1>End-to-End Asset Accountability Architecture</h1>
@@ -676,6 +697,36 @@
 
     <!-- VIEW 0: OVERVIEW -->
     <section class="view-section active" id="view-overview">
+      <div class="card" style="margin-bottom:1.25rem;">
+        <h2>Add Employee to Directory (Employees Tab)</h2>
+        <p class="spec-meta" style="margin-top:0;margin-bottom:0.85rem;">
+          Create a Unique Employee ID once and use it across Step 1 issuance and Step 5 offboarding.
+        </p>
+        <form id="addEmployeeForm">
+          <div class="form-grid">
+            <div class="field" style="margin-bottom:0;">
+              <label for="newEmpId">Unique Employee ID</label>
+              <input type="text" id="newEmpId" class="control" placeholder="e.g. EMP-1150" required />
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="newEmpName">Employee Name</label>
+              <input type="text" id="newEmpName" class="control" placeholder="e.g. Rohit Verma" required />
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="newEmpDept">Department</label>
+              <input type="text" id="newEmpDept" class="control" placeholder="e.g. Field Operations" required />
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="newEmpRole">Role</label>
+              <input type="text" id="newEmpRole" class="control" placeholder="e.g. Field Executive" />
+            </div>
+          </div>
+          <div style="margin-top:0.85rem;display:flex;justify-content:flex-end;">
+            <button type="submit" class="btn btn-primary btn-sm">+ Add Employee</button>
+          </div>
+        </form>
+      </div>
+
       <div class="grid-2">
         <div class="card">
           <h2>Central Employee Hub & Asset Classes</h2>
@@ -927,11 +978,60 @@
   <script>
     const STORAGE_KEY = "asset_lifecycle_state_v1";
 
-    const employees = [
-      { id: "EMP-1042", name: "Ananya Sharma", dept: "Field Operations" },
-      { id: "EMP-1089", name: "Vikram Nair", dept: "Logistics & Fleet" },
-      { id: "EMP-1114", name: "Priya Kulkarni", dept: "Brand & Field Marketing" }
-    ];
+
+    const EMP_STORAGE_KEY = "asset_lifecycle_employees_v1";
+
+    function getDefaultEmployees() {
+      return [
+        { id: "EMP-1042", name: "Ananya Sharma", dept: "Field Operations", role: "Field Executive", exitStatus: "Active", exitDate: "" },
+        { id: "EMP-1089", name: "Vikram Nair", dept: "Logistics & Fleet", role: "Fleet Coordinator", exitStatus: "Active", exitDate: "" },
+        { id: "EMP-1114", name: "Priya Kulkarni", dept: "Brand & Field Marketing", role: "Field Lead", exitStatus: "Active", exitDate: "" }
+      ];
+    }
+
+    function loadEmployees() {
+      try {
+        const raw = localStorage.getItem(EMP_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length) return parsed;
+        }
+      } catch (_) {}
+      return getDefaultEmployees();
+    }
+
+    let employees = loadEmployees();
+
+    function persistEmployees() {
+      try {
+        localStorage.setItem(EMP_STORAGE_KEY, JSON.stringify(employees));
+      } catch (_) {}
+    }
+
+    document.getElementById("addEmployeeForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const id = document.getElementById("newEmpId").value.trim().toUpperCase();
+      const name = document.getElementById("newEmpName").value.trim();
+      const dept = document.getElementById("newEmpDept").value.trim();
+      const role = document.getElementById("newEmpRole").value.trim() || "Staff";
+
+      if (employees.some((emp) => emp.id.toUpperCase() === id)) {
+        showToast(`Employee ID ${id} already exists.`);
+        return;
+      }
+
+      const newEmp = { id, name, dept, role, exitStatus: "Active", exitDate: "" };
+      employees.push(newEmp);
+      persistEmployees();
+      populateEmployeeSelects();
+      empSelect.value = id;
+      offboardEmpSelect.value = id;
+      renderOffboardTable();
+      postToSheet({ action: "addEmployee", employee: newEmp });
+      e.target.reset();
+      showToast(`Added ${id} (${name}) to Employees.`);
+    });
+
 
     const genericBlockList = ["bike", "phone", "laptop", "uniform", "bag", "kit", "car", "cycle", "shirt"];
 
@@ -1259,6 +1359,7 @@
       });
 
       persistState();
+      postToSheet({ action: "issueAsset", asset: state.assets[0] });
       e.target.reset();
       renderDynamicSpecFields();
       renderAll();
@@ -1273,6 +1374,7 @@
       item.stage = "Active Possession";
       item.logs.push("Employee confirmed receipt & working condition");
       persistState();
+      postToSheet({ action: "confirmHandshake", assetId: item.id, empId: item.empId });
       renderAll();
       showToast(`Handshake confirmed for ${assetId}.`);
     };
@@ -1308,6 +1410,7 @@
       }
 
       persistState();
+      postToSheet({ action: "recordCare", assetId: item.id, empId: item.empId, pathType: path, detail });
       e.target.reset();
       renderAll();
     });
@@ -1344,6 +1447,7 @@
       }
 
       persistState();
+      postToSheet({ action: "repairDecision", assetId: item.id, empId: item.empId, isRepairable: repairable, newSpecSummary: repairable ? "" : item.specSummary });
       document.getElementById("replacementModelInput").value = "";
       renderAll();
     });
@@ -1355,6 +1459,7 @@
       item.stage = "Retrieved";
       item.logs.push("Verified & physically retrieved during offboarding audit");
       persistState();
+      postToSheet({ action: "markRetrieved", assetId: item.id, empId: item.empId, checklistItem: item.specSummary });
       renderAll();
       showToast(`${assetId} marked Retrieved in exit audit.`);
     };
@@ -1549,10 +1654,115 @@
       showToast("Exported asset-lifecycle-ledger.csv");
     });
 
+
+    const SHEET_URL_KEY = "asset_lifecycle_sheet_url_v1";
+    const sheetUrlInput = document.getElementById("sheetWebAppUrl");
+    const saveStatusBadge = document.getElementById("saveStatusBadge");
+
+    function getSheetUrl() {
+      return (sheetUrlInput.value || localStorage.getItem(SHEET_URL_KEY) || "").trim();
+    }
+
+    function setSyncBadge(text, ok = true) {
+      saveStatusBadge.textContent = text;
+      saveStatusBadge.className = ok ? "badge b-active" : "badge b-pending";
+    }
+
+    async function postToSheet(payload) {
+      const url = getSheetUrl();
+      if (!url) {
+        setSyncBadge("Saved Locally");
+        return false;
+      }
+      try {
+        setSyncBadge("Syncing to Sheet...", true);
+        await fetch(url, {
+          method: "POST",
+          mode: "no-cors",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify(payload)
+        });
+        setSyncBadge("Sheet Synced");
+        return true;
+      } catch (_) {
+        setSyncBadge("Sheet Offline (Local Saved)", false);
+        return false;
+      }
+    }
+
+    async function pullFromSheet() {
+      const url = getSheetUrl();
+      if (!url) return;
+      try {
+        setSyncBadge("Loading Sheet...", true);
+        const res = await fetch(url, { method: "GET", cache: "no-store" });
+        const json = await res.json();
+        if (json && json.ok && json.data && Array.isArray(json.data.employees) && json.data.employees.length) {
+          employees = json.data.employees.map((r) => ({
+            id: String(r.empId || "").trim().toUpperCase(),
+            name: String(r.name || "").trim(),
+            dept: String(r.dept || "Operations").trim(),
+            role: String(r.role || "Staff").trim(),
+            exitStatus: String(r.exitStatus || "Active").trim(),
+            exitDate: String(r.exitDate || "").trim()
+          })).filter((r) => r.id && r.name);
+          persistEmployees();
+          populateEmployeeSelects();
+        }
+
+        if (json && json.ok && json.data && Array.isArray(json.data.assets) && json.data.assets.length) {
+          state.assets = json.data.assets.map((row) => ({
+            id: String(row.assetId || "").trim(),
+            empId: String(row.empId || "").trim(),
+            issueContext: String(row.issueContext || "Initial Onboarding Issue"),
+            assetClass: String(row.assetClass || "IT & Electronics"),
+            specSummary: String(row.specSummary || ""),
+            stage: String(row.stage || "Pending Acceptance"),
+            condition: String(row.condition || "New"),
+            logs: [String(row.lastLog || "Synced from Google Sheet")]
+          }));
+          persistState();
+          renderAll();
+          setSyncBadge("Sheet Synced");
+          showToast("Synced latest records from Google Sheet.");
+        } else {
+          setSyncBadge("Sheet Ready");
+        }
+      } catch (_) {
+        setSyncBadge("Using Local Cache", false);
+      }
+    }
+
+    document.getElementById("saveSheetUrlBtn").addEventListener("click", () => {
+      const cleaned = sheetUrlInput.value.trim();
+      localStorage.setItem(SHEET_URL_KEY, cleaned);
+      if (cleaned) {
+        pullFromSheet();
+      } else {
+        setSyncBadge("Saved Locally");
+        showToast("Cleared Google Sheet URL; using local storage.");
+      }
+    });
+
+    document.getElementById("pushAllSheetBtn").addEventListener("click", async () => {
+      if (!getSheetUrl()) {
+        showToast("Paste your Google Apps Script Web App URL first.");
+        return;
+      }
+      await postToSheet({ action: "syncFullLedger", employees, assets: state.assets });
+      showToast("Pushed current ledger to Google Sheet.");
+    });
+
+    const savedSheetUrl = localStorage.getItem(SHEET_URL_KEY) || "";
+    if (savedSheetUrl) {
+      sheetUrlInput.value = savedSheetUrl;
+      pullFromSheet();
+    }
+
     populateEmployeeSelects();
     renderDynamicSpecFields();
     renderAll();
   </script>
 </body>
 </html>
-Processed and analysed in code
+Analysing
