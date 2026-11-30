@@ -192,7 +192,7 @@
       position: absolute;
       right: 0;
       top: calc(100% + 8px);
-      min-width: 245px;
+      min-width: 255px;
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius);
@@ -359,13 +359,6 @@
       margin-bottom: 1.35rem;
     }
 
-    .grid-3 {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-      gap: 1rem;
-      margin-bottom: 1.35rem;
-    }
-
     .card {
       background: var(--surface);
       border: 1px solid var(--border);
@@ -514,6 +507,13 @@
       margin-top: 0.2rem;
     }
 
+    .action-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+      margin-top: 0.35rem;
+    }
+
     .toast {
       position: fixed;
       bottom: 1.25rem;
@@ -605,6 +605,10 @@
             <span>Export Lifecycle CSV</span>
             <span>CSV</span>
           </button>
+          <button type="button" class="dropdown-item" role="menuitem" id="resetDemoBtn">
+            <span>Reset Sample Data</span>
+            <span>Reset</span>
+          </button>
         </div>
       </div>
 
@@ -619,7 +623,7 @@
         <p>Closed-loop workflow across Digital Equipment, Fleet & Transport, Uniforms & Attire, and Tools & Resources</p>
       </div>
       <div>
-        <span class="badge b-active">Closed-Loop Integrity Active</span>
+        <span class="badge b-active" id="saveStatusBadge">Saved Locally</span>
       </div>
     </section>
 
@@ -724,7 +728,6 @@
               <option value="Pending Acceptance">Pending Acceptance</option>
               <option value="Active Possession">Active Possession</option>
               <option value="Under Repair">Under Repair</option>
-              <option value="Offboarding Check">Offboarding Check</option>
               <option value="Retrieved">Retrieved</option>
             </select>
           </div>
@@ -738,7 +741,7 @@
                 <th>Employee</th>
                 <th>Class & Specifications</th>
                 <th>Stage & Condition</th>
-                <th>Service / Audit Log</th>
+                <th>Latest Log & Quick Actions</th>
               </tr>
             </thead>
             <tbody id="masterLedgerBody"></tbody>
@@ -922,6 +925,8 @@
   <div class="toast" id="toastBox" role="status" aria-live="polite"></div>
 
   <script>
+    const STORAGE_KEY = "asset_lifecycle_state_v1";
+
     const employees = [
       { id: "EMP-1042", name: "Ananya Sharma", dept: "Field Operations" },
       { id: "EMP-1089", name: "Vikram Nair", dept: "Logistics & Fleet" },
@@ -930,8 +935,8 @@
 
     const genericBlockList = ["bike", "phone", "laptop", "uniform", "bag", "kit", "car", "cycle", "shirt"];
 
-    const state = {
-      assets: [
+    function getDefaultAssets() {
+      return [
         {
           id: "AST-201",
           empId: "EMP-1042",
@@ -968,10 +973,41 @@
           condition: "Damaged Strap",
           logs: ["Fault ticket raised: strap torn during transit"]
         }
-      ],
-      search: "",
-      stageFilter: "all"
-    };
+      ];
+    }
+
+    function loadInitialState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed.assets)) {
+            return {
+              assets: parsed.assets,
+              search: "",
+              stageFilter: "all"
+            };
+          }
+        }
+      } catch (_) {
+        // Fallback to defaults if storage is unavailable or corrupted
+      }
+      return {
+        assets: getDefaultAssets(),
+        search: "",
+        stageFilter: "all"
+      };
+    }
+
+    const state = loadInitialState();
+
+    function persistState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({ assets: state.assets }));
+      } catch (_) {
+        // Ignore storage quota errors
+      }
+    }
 
     const toastBox = document.getElementById("toastBox");
     function showToast(msg) {
@@ -979,6 +1015,15 @@
       toastBox.classList.add("show");
       clearTimeout(showToast._t);
       showToast._t = setTimeout(() => toastBox.classList.remove("show"), 2600);
+    }
+
+    function escapeHtml(value) {
+      return String(value ?? "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#39;");
     }
 
     function getEmployee(empId) {
@@ -1049,7 +1094,7 @@
 
     function populateEmployeeSelects() {
       const opts = employees
-        .map((e) => `<option value="${e.id}">${e.id} — ${e.name} (${e.dept})</option>`)
+        .map((e) => `<option value="${escapeHtml(e.id)}">${escapeHtml(e.id)} — ${escapeHtml(e.name)} (${escapeHtml(e.dept)})</option>`)
         .join("");
       empSelect.innerHTML = opts;
       offboardEmpSelect.innerHTML = opts;
@@ -1160,6 +1205,11 @@
       const context = document.getElementById("issueContext").value;
       const assetId = document.getElementById("assetIdInput").value.trim().toUpperCase();
 
+      if (state.assets.some((a) => a.id.toUpperCase() === assetId)) {
+        showToast(`Asset ID ${assetId} already exists. Use a unique tag.`);
+        return;
+      }
+
       let specSummary = "";
       let condition = "New";
 
@@ -1208,6 +1258,7 @@
         logs: [`${context} — awaiting employee handshake`]
       });
 
+      persistState();
       e.target.reset();
       renderDynamicSpecFields();
       renderAll();
@@ -1221,8 +1272,16 @@
       if (!item) return;
       item.stage = "Active Possession";
       item.logs.push("Employee confirmed receipt & working condition");
+      persistState();
       renderAll();
       showToast(`Handshake confirmed for ${assetId}.`);
+    };
+
+    /* Quick Jump from Ledger to Care/Repair */
+    window.inspectInCare = function (assetId) {
+      document.getElementById("careAssetSelect").value = assetId;
+      document.getElementById("decisionAssetSelect").value = assetId;
+      switchView("service");
     };
 
     /* Step 3 Care & Incident Form */
@@ -1248,6 +1307,7 @@
         showToast(`Incident ticket generated for ${assetId}.`);
       }
 
+      persistState();
       e.target.reset();
       renderAll();
     });
@@ -1283,6 +1343,7 @@
         showToast(`Replacement recorded for ${assetId}; new handshake pending.`);
       }
 
+      persistState();
       document.getElementById("replacementModelInput").value = "";
       renderAll();
     });
@@ -1293,6 +1354,7 @@
       if (!item) return;
       item.stage = "Retrieved";
       item.logs.push("Verified & physically retrieved during offboarding audit");
+      persistState();
       renderAll();
       showToast(`${assetId} marked Retrieved in exit audit.`);
     };
@@ -1343,13 +1405,24 @@
       body.innerHTML = filtered
         .map((a) => {
           const emp = getEmployee(a.empId);
+          const safeId = escapeHtml(a.id);
+          const quickBtn =
+            a.stage === "Pending Acceptance"
+              ? `<button type="button" class="btn btn-sm btn-ok" onclick="confirmHandshake('${safeId}')">Confirm Handshake</button>`
+              : a.stage !== "Retrieved"
+              ? `<button type="button" class="btn btn-sm" onclick="inspectInCare('${safeId}')">Care / Repair</button>`
+              : `<span class="spec-meta">Closed</span>`;
+
           return `
             <tr>
-              <td><strong>${a.id}</strong></td>
-              <td><strong>${emp.name}</strong><div class="spec-meta">${emp.id} · ${emp.dept}</div></td>
-              <td><strong>${a.assetClass}</strong><div class="spec-meta">${a.specSummary}</div></td>
-              <td><span class="badge ${badgeClass(a.stage)}">${a.stage}</span><div class="spec-meta">${a.condition}</div></td>
-              <td><div class="spec-meta">${a.logs[a.logs.length - 1] || ""}</div></td>
+              <td><strong>${safeId}</strong></td>
+              <td><strong>${escapeHtml(emp.name)}</strong><div class="spec-meta">${escapeHtml(emp.id)} · ${escapeHtml(emp.dept)}</div></td>
+              <td><strong>${escapeHtml(a.assetClass)}</strong><div class="spec-meta">${escapeHtml(a.specSummary)}</div></td>
+              <td><span class="badge ${badgeClass(a.stage)}">${escapeHtml(a.stage)}</span><div class="spec-meta">${escapeHtml(a.condition)}</div></td>
+              <td>
+                <div class="spec-meta">${escapeHtml(a.logs[a.logs.length - 1] || "")}</div>
+                <div class="action-row">${quickBtn}</div>
+              </td>
             </tr>
           `;
         })
@@ -1361,16 +1434,17 @@
       body.innerHTML = state.assets
         .map((a) => {
           const emp = getEmployee(a.empId);
+          const safeId = escapeHtml(a.id);
           const actionBtn =
             a.stage === "Pending Acceptance"
-              ? `<button type="button" class="btn btn-sm btn-ok" onclick="confirmHandshake('${a.id}')">Confirm Receipt & Condition</button>`
+              ? `<button type="button" class="btn btn-sm btn-ok" onclick="confirmHandshake('${safeId}')">Confirm Receipt & Condition</button>`
               : `<span class="spec-meta">Acknowledged</span>`;
           return `
             <tr>
-              <td><strong>${a.id}</strong></td>
-              <td>${emp.name} (${emp.id})</td>
-              <td><strong>${a.assetClass}:</strong> ${a.specSummary}</td>
-              <td><span class="badge ${badgeClass(a.stage)}">${a.stage}</span></td>
+              <td><strong>${safeId}</strong></td>
+              <td>${escapeHtml(emp.name)} (${escapeHtml(emp.id)})</td>
+              <td><strong>${escapeHtml(a.assetClass)}:</strong> ${escapeHtml(a.specSummary)}</td>
+              <td><span class="badge ${badgeClass(a.stage)}">${escapeHtml(a.stage)}</span></td>
               <td>${actionBtn}</td>
             </tr>
           `;
@@ -1381,11 +1455,17 @@
     function populateAssetSelects() {
       const careSelect = document.getElementById("careAssetSelect");
       const decisionSelect = document.getElementById("decisionAssetSelect");
+      const prevCare = careSelect.value;
+      const prevDec = decisionSelect.value;
+
       const opts = state.assets
-        .map((a) => `<option value="${a.id}">${a.id} — ${a.assetClass} (${a.stage})</option>`)
+        .map((a) => `<option value="${escapeHtml(a.id)}">${escapeHtml(a.id)} — ${escapeHtml(a.assetClass)} (${escapeHtml(a.stage)})</option>`)
         .join("");
       careSelect.innerHTML = opts;
       decisionSelect.innerHTML = opts;
+
+      if (prevCare && state.assets.some((a) => a.id === prevCare)) careSelect.value = prevCare;
+      if (prevDec && state.assets.some((a) => a.id === prevDec)) decisionSelect.value = prevDec;
     }
 
     function renderOffboardTable() {
@@ -1401,17 +1481,18 @@
       body.innerHTML = empAssets
         .map((a) => {
           const done = a.stage === "Retrieved";
+          const safeId = escapeHtml(a.id);
           return `
             <tr>
-              <td><input type="checkbox" ${done ? "checked disabled" : ""} aria-label="Checklist item ${a.id}" /></td>
-              <td><strong>${a.id}</strong></td>
-              <td><strong>${a.assetClass}</strong><div class="spec-meta">${a.specSummary}</div></td>
-              <td><span class="badge ${badgeClass(a.stage)}">${a.stage}</span></td>
+              <td><input type="checkbox" ${done ? "checked disabled" : ""} aria-label="Checklist item ${safeId}" /></td>
+              <td><strong>${safeId}</strong></td>
+              <td><strong>${escapeHtml(a.assetClass)}</strong><div class="spec-meta">${escapeHtml(a.specSummary)}</div></td>
+              <td><span class="badge ${badgeClass(a.stage)}">${escapeHtml(a.stage)}</span></td>
               <td>
                 ${
                   done
                     ? `<span class="spec-meta">Audit Complete</span>`
-                    : `<button type="button" class="btn btn-sm btn-rust" onclick="markRetrieved('${a.id}')">Verify & Retrieve</button>`
+                    : `<button type="button" class="btn btn-sm btn-rust" onclick="markRetrieved('${safeId}')">Verify & Retrieve</button>`
                 }
               </td>
             </tr>
@@ -1440,6 +1521,14 @@
 
     offboardEmpSelect.addEventListener("change", renderOffboardTable);
 
+    document.getElementById("resetDemoBtn").addEventListener("click", () => {
+      setDropdownOpen(false);
+      state.assets = getDefaultAssets();
+      persistState();
+      renderAll();
+      showToast("Sample lifecycle data restored.");
+    });
+
     document.getElementById("exportLedgerBtn").addEventListener("click", () => {
       setDropdownOpen(false);
       const rows = ["AssetID,EmployeeID,Class,Specifications,Stage,Condition"];
@@ -1450,8 +1539,7 @@
             .join(",")
         );
       });
-      const blob = new Blob([rows.join("
-")], { type: "text/csv;charset=utf-8;" });
+      const blob = new Blob([rows.join("\n")], { type: "text/csv;charset=utf-8;" });
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
@@ -1467,3 +1555,4 @@
   </script>
 </body>
 </html>
+Processed and analysed in code
