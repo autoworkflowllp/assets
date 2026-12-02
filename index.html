@@ -175,12 +175,6 @@
       color: #fff;
     }
 
-    .btn-rust {
-      background: var(--rust);
-      border-color: var(--rust);
-      color: #fff;
-    }
-
     .dropdown {
       position: relative;
     }
@@ -574,7 +568,7 @@
         <strong style="font-size:1.05rem;color:var(--ink-strong);">Accountability Portal Login</strong>
       </div>
       <p style="font-size:0.86rem;color:var(--muted);margin-bottom:1.1rem;">
-        Owner ya Employee apni registered Gmail aur Password se sign in karein (Google Sheet <code>Employees</code> tab se verified).
+        Owner ya Employee apni registered Gmail aur Password se sign in karein.
       </p>
       <form id="portalLoginForm">
         <div class="field">
@@ -657,35 +651,13 @@
   </header>
 
   <main class="container">
-    <section class="card" style="margin-bottom:1.25rem;">
-      <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0.75rem;">
-        <div>
-          <h2 style="margin-bottom:0.2rem;">Google Sheet Live Sync</h2>
-          <p class="spec-meta" style="margin-top:0;">
-            Connects to your Apps Script Web App across <strong>Employees</strong>, <strong>Assets</strong>, <strong>ServiceAndIncidents</strong>, <strong>RepairAndReplacement</strong>, and <strong>OffboardingAudit</strong>.
-          </p>
-        </div>
-        <div style="display:flex;flex-wrap:wrap;gap:0.5rem;align-items:center;">
-          <input
-            type="url"
-            id="sheetWebAppUrl"
-            class="control"
-            style="width:320px;max-width:100%;"
-            placeholder="https://script.google.com/macros/s/.../exec"
-          />
-          <button type="button" class="btn btn-sm btn-primary" id="saveSheetUrlBtn">Save & Pull</button>
-          <button type="button" class="btn btn-sm" id="pushAllSheetBtn">Push All</button>
-        </div>
-      </div>
-    </section>
-
     <section class="hero-banner">
       <div>
         <h1>End-to-End Asset Accountability Architecture</h1>
         <p>Closed-loop workflow across Digital Equipment, Fleet & Transport, Uniforms & Attire, and Tools & Resources</p>
       </div>
       <div>
-        <span class="badge b-active" id="saveStatusBadge">Saved Locally</span>
+        <span class="badge b-active" id="saveStatusBadge">Auto-Sync Active</span>
       </div>
     </section>
 
@@ -739,9 +711,9 @@
     <!-- VIEW 0: OVERVIEW -->
     <section class="view-section active" id="view-overview">
       <div class="card" style="margin-bottom:1.25rem;" id="addEmployeeCard">
-        <h2>Add Employee to Directory (Employees Tab)</h2>
+        <h2>Add Employee to Directory</h2>
         <p class="spec-meta" style="margin-top:0;margin-bottom:0.85rem;">
-          Create a Unique Employee ID with Gmail and Password once and use it across login, Step 1 issuance, and Step 5 offboarding.
+          Create a Unique Employee ID with Gmail and Password once; changes sync automatically to Google Sheets.
         </p>
         <form id="addEmployeeForm">
           <div class="form-grid">
@@ -1031,9 +1003,11 @@
   <div class="toast" id="toastBox" role="status" aria-live="polite"></div>
 
   <script>
+    // Yahan apna poora deployed Google Apps Script /exec URL daalein:
+    const DEFAULT_SHEET_URL = "https://script.google.com/macros/s/AKfycbxQKC_-Rs3NLxBzhqUy4zOh49JAFjl-FjpjJEQ3wRJdKbu2-__evqnr4bJFD_drIgSG/exec";
+
     const STORAGE_KEY = "asset_lifecycle_state_v1";
     const EMP_STORAGE_KEY = "asset_lifecycle_employees_v1";
-    const SHEET_URL_KEY = "asset_lifecycle_sheet_url_v1";
     const SESSION_USER_KEY = "asset_lifecycle_session_user_v1";
 
     function getDefaultEmployees() {
@@ -1095,6 +1069,7 @@
     let employees = loadEmployees();
     let state = loadState();
     let currentUser = null;
+    let isSyncing = false;
 
     try {
       const savedSession = localStorage.getItem(SESSION_USER_KEY);
@@ -1109,7 +1084,6 @@
       try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
     }
 
-    const sheetUrlInput = document.getElementById("sheetWebAppUrl");
     const saveStatusBadge = document.getElementById("saveStatusBadge");
     const empSelect = document.getElementById("empSelect");
     const careAssetSelect = document.getElementById("careAssetSelect");
@@ -1119,10 +1093,13 @@
     const dynamicSpecFields = document.getElementById("dynamicSpecFields");
 
     function getSheetUrl() {
-      return (sheetUrlInput.value || localStorage.getItem(SHEET_URL_KEY) || "").trim();
+      const u = (DEFAULT_SHEET_URL || "").trim();
+      if (!u || u.includes("YAHAN_APNA_POORA_EXEC_URL_PASTE_KAREIN")) return "";
+      return u;
     }
 
     function setSyncBadge(text, ok = true) {
+      if (!saveStatusBadge) return;
       saveStatusBadge.textContent = text;
       saveStatusBadge.className = ok ? "badge b-active" : "badge b-pending";
     }
@@ -1183,68 +1160,69 @@
     async function postToSheet(payload) {
       const url = getSheetUrl();
       if (!url) {
-        setSyncBadge("Saved Locally");
+        setSyncBadge("Local Mode");
         return false;
       }
       try {
-        setSyncBadge("Syncing to Sheet...", true);
+        setSyncBadge("Auto-Syncing...", true);
         await fetch(url, {
           method: "POST",
           mode: "no-cors",
           headers: { "Content-Type": "text/plain;charset=utf-8" },
           body: JSON.stringify(payload)
         });
-        setSyncBadge("Sheet Synced");
+        setSyncBadge("Auto-Sync Active");
         return true;
       } catch (_) {
-        setSyncBadge("Sheet Offline (Local Saved)", false);
+        setSyncBadge("Offline Queue", false);
         return false;
       }
     }
 
-    async function pullFromSheet() {
+    async function pullFromSheet(notify = false) {
       const url = getSheetUrl();
-      if (!url) return;
+      if (!url || isSyncing) return;
+      isSyncing = true;
       try {
-        setSyncBadge("Loading Sheet...", true);
         const res = await fetch(url, { method: "GET", cache: "no-store" });
         const json = await res.json();
-        if (json && json.ok && json.data && Array.isArray(json.data.employees) && json.data.employees.length) {
-          employees = json.data.employees.map((r) => ({
-            id: String(r.empId || "").trim().toUpperCase(),
-            name: String(r.name || "").trim(),
-            email: String(r.email || "").trim().toLowerCase(),
-            password: "",
-            dept: String(r.dept || "Operations").trim(),
-            role: String(r.role || "Employee").trim(),
-            exitStatus: String(r.exitStatus || "Active").trim(),
-            exitDate: String(r.exitDate || "").trim()
-          })).filter((r) => r.id && r.name);
-          persistEmployees();
-          populateEmployeeSelects();
-        }
+        if (json && json.ok && json.data) {
+          if (Array.isArray(json.data.employees) && json.data.employees.length) {
+            employees = json.data.employees.map((r) => ({
+              id: String(r.empId || "").trim().toUpperCase(),
+              name: String(r.name || "").trim(),
+              email: String(r.email || "").trim().toLowerCase(),
+              password: "",
+              dept: String(r.dept || "Operations").trim(),
+              role: String(r.role || "Employee").trim(),
+              exitStatus: String(r.exitStatus || "Active").trim(),
+              exitDate: String(r.exitDate || "").trim()
+            })).filter((r) => r.id && r.name);
+            persistEmployees();
+            populateEmployeeSelects();
+          }
 
-        if (json && json.ok && json.data && Array.isArray(json.data.assets) && json.data.assets.length) {
-          state.assets = json.data.assets.map((row) => ({
-            id: String(row.assetId || "").trim(),
-            empId: String(row.empId || "").trim(),
-            issueContext: String(row.issueContext || "Initial Onboarding Issue"),
-            assetClass: String(row.assetClass || "IT & Electronics"),
-            specSummary: String(row.specSummary || ""),
-            stage: String(row.stage || "Pending Acceptance"),
-            condition: String(row.condition || "New"),
-            logs: [String(row.lastLog || "Synced from Google Sheet")]
-          }));
-          persistState();
-          populateEmployeeSelects();
-          renderAll();
-          setSyncBadge("Sheet Synced");
-          showToast("Synced latest records from Google Sheet.");
-        } else {
-          setSyncBadge("Sheet Ready");
+          if (Array.isArray(json.data.assets) && json.data.assets.length) {
+            state.assets = json.data.assets.map((row) => ({
+              id: String(row.assetId || "").trim(),
+              empId: String(row.empId || "").trim(),
+              issueContext: String(row.issueContext || "Initial Onboarding Issue"),
+              assetClass: String(row.assetClass || "IT & Electronics"),
+              specSummary: String(row.specSummary || ""),
+              stage: String(row.stage || "Pending Acceptance"),
+              condition: String(row.condition || "New"),
+              logs: [String(row.lastLog || "Synced from Google Sheet")]
+            }));
+            persistState();
+            renderAll();
+          }
+          setSyncBadge("Auto-Sync Active");
+          if (notify) showToast("Synced latest data from Google Sheet.");
         }
       } catch (_) {
-        setSyncBadge("Using Local Cache", false);
+        setSyncBadge("Offline Queue", false);
+      } finally {
+        isSyncing = false;
       }
     }
 
@@ -1290,7 +1268,7 @@
           }
         };
       }
-      return { ok: false, error: "Gmail ya password match nahi hua. Google Sheet URL save karke dobara try karein." };
+      return { ok: false, error: "Gmail ya password match nahi hua." };
     }
 
     document.getElementById("portalLoginForm").addEventListener("submit", async (e) => {
@@ -1301,10 +1279,7 @@
       const email = document.getElementById("loginEmail").value.trim();
       const password = document.getElementById("loginPassword").value;
 
-      if (!getSheetUrl() && sheetUrlInput.value.trim()) {
-        localStorage.setItem(SHEET_URL_KEY, sheetUrlInput.value.trim());
-      }
-      await pullFromSheet();
+      await pullFromSheet(false);
 
       const auth = await verifyLoginAgainstSheet(email, password);
       if (!auth.ok) {
@@ -1317,6 +1292,7 @@
       localStorage.setItem(SESSION_USER_KEY, JSON.stringify(currentUser));
       updateLoginVisibility();
       renderAll();
+      await pullFromSheet(false);
       showToast(`Welcome, ${currentUser.name} (${currentUser.role})`);
     });
 
@@ -1647,7 +1623,7 @@
       switchView("issue");
     });
 
-    document.getElementById("addEmployeeForm").addEventListener("submit", (e) => {
+    document.getElementById("addEmployeeForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       if (!isOwnerUser()) {
         showToast("Only Owner can add employees.");
@@ -1672,14 +1648,14 @@
       empSelect.value = id;
       offboardEmpSelect.value = id;
       renderOffboardTable();
-      postToSheet({ action: "addEmployee", employee: newEmp });
+      await postToSheet({ action: "addEmployee", employee: newEmp });
       e.target.reset();
-      showToast(`Added ${id} (${name}) to Employees.`);
+      showToast(`Added ${id} (${name}) & synced.`);
     });
 
     assetClassSelect.addEventListener("change", () => renderSpecFields(assetClassSelect.value));
 
-    document.getElementById("issueForm").addEventListener("submit", (e) => {
+    document.getElementById("issueForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       if (!isOwnerUser()) {
         showToast("Only Owner can issue assets.");
@@ -1715,14 +1691,14 @@
       state.assets.unshift(newAsset);
       persistState();
       renderAll();
-      postToSheet({ action: "issueAsset", asset: newAsset });
+      await postToSheet({ action: "issueAsset", asset: newAsset });
       e.target.reset();
       renderSpecFields(assetClassSelect.value);
-      showToast(`Issued ${assetId}. Moved to Step 2 Pending Acceptance.`);
+      showToast(`Issued ${assetId} & synced.`);
       switchView("handshake");
     });
 
-    function confirmHandshake(assetId) {
+    async function confirmHandshake(assetId) {
       const asset = state.assets.find((a) => a.id === assetId);
       if (!asset) return;
       if (!isOwnerUser() && currentUser?.empId !== asset.empId) {
@@ -1733,13 +1709,13 @@
       asset.logs.push("Employee confirmed receipt & working condition");
       persistState();
       renderAll();
-      postToSheet({ action: "confirmHandshake", assetId });
-      showToast(`${assetId} confirmed and moved to Active Possession.`);
+      await postToSheet({ action: "confirmHandshake", assetId });
+      showToast(`${assetId} confirmed & synced.`);
     }
 
-    document.addEventListener("click", (e) => {
+    document.addEventListener("click", async (e) => {
       const confirmId = e.target.closest("[data-confirm]")?.dataset.confirm;
-      if (confirmId) confirmHandshake(confirmId);
+      if (confirmId) await confirmHandshake(confirmId);
 
       const careJumpId = e.target.closest("[data-care-jump]")?.dataset.careJump;
       if (careJumpId) {
@@ -1760,18 +1736,18 @@
           asset.logs.push("Verified & physically retrieved during offboarding audit");
           persistState();
           renderAll();
-          postToSheet({
+          await postToSheet({
             action: "markRetrieved",
             empId: asset.empId,
             assetId: asset.id,
             checklistItem: asset.specSummary
           });
-          showToast(`${retrieveId} marked as Retrieved.`);
+          showToast(`${retrieveId} retrieved & synced.`);
         }
       }
     });
 
-    document.getElementById("careForm").addEventListener("submit", (e) => {
+    document.getElementById("careForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       const assetId = careAssetSelect.value;
       const pathType = document.getElementById("carePathSelect").value;
@@ -1786,18 +1762,17 @@
 
       if (pathType === "routine") {
         asset.logs.push(`Routine Service: ${detail}`);
-        showToast(`Routine service logged for ${asset.id}.`);
       } else {
         asset.stage = "Under Repair";
         asset.logs.push(`Incident Ticket: ${detail}`);
         decisionAssetSelect.value = asset.id;
-        showToast(`Fault ticket created for ${asset.id}. Status: Under Repair.`);
       }
 
       persistState();
       renderAll();
-      postToSheet({ action: "recordCare", empId: asset.empId, assetId: asset.id, pathType, detail });
+      await postToSheet({ action: "recordCare", empId: asset.empId, assetId: asset.id, pathType, detail });
       e.target.reset();
+      showToast(`Recorded & synced for ${asset.id}.`);
     });
 
     const repairableSelect = document.getElementById("repairableSelect");
@@ -1807,7 +1782,7 @@
       replacementSpecBox.style.display = repairableSelect.value === "no" ? "block" : "none";
     });
 
-    document.getElementById("repairDecisionForm").addEventListener("submit", (e) => {
+    document.getElementById("repairDecisionForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       const assetId = decisionAssetSelect.value;
       const isRepairable = repairableSelect.value === "yes";
@@ -1819,8 +1794,8 @@
         asset.logs.push("Repaired & routed back to active possession with updated service log");
         persistState();
         renderAll();
-        postToSheet({ action: "repairDecision", empId: asset.empId, assetId: asset.id, isRepairable: true });
-        showToast(`${asset.id} routed back to Active Possession.`);
+        await postToSheet({ action: "repairDecision", empId: asset.empId, assetId: asset.id, isRepairable: true });
+        showToast(`${asset.id} routed to Active Possession & synced.`);
       } else {
         const newSpec = document.getElementById("replacementModelInput").value.trim();
         if (newSpec.length < 4) {
@@ -1832,7 +1807,7 @@
         asset.logs.push("Replacement issued with new specs; mandatory handshake triggered");
         persistState();
         renderAll();
-        postToSheet({
+        await postToSheet({
           action: "repairDecision",
           empId: asset.empId,
           assetId: asset.id,
@@ -1842,7 +1817,7 @@
         document.getElementById("replacementModelInput").value = "";
         replacementSpecBox.style.display = "none";
         repairableSelect.value = "yes";
-        showToast(`Replacement recorded for ${asset.id}. Step 2 handshake required.`);
+        showToast(`Replacement recorded & synced for ${asset.id}.`);
         switchView("handshake");
       }
     });
@@ -1878,7 +1853,7 @@
       showToast("Exported ledger CSV.");
     });
 
-    document.getElementById("resetDemoBtn").addEventListener("click", () => {
+    document.getElementById("resetDemoBtn").addEventListener("click", async () => {
       if (!isOwnerUser()) {
         showToast("Only Owner can reset sample data.");
         setDropdownOpen(false);
@@ -1890,40 +1865,22 @@
       persistEmployees();
       populateEmployeeSelects();
       renderAll();
-      setDropdownOpen(false);
-      showToast("Reset to default sample records.");
-    });
-
-    document.getElementById("saveSheetUrlBtn").addEventListener("click", () => {
-      const cleaned = sheetUrlInput.value.trim();
-      localStorage.setItem(SHEET_URL_KEY, cleaned);
-      if (cleaned) {
-        pullFromSheet();
-      } else {
-        setSyncBadge("Saved Locally");
-        showToast("Cleared Google Sheet URL; using local storage.");
-      }
-    });
-
-    document.getElementById("pushAllSheetBtn").addEventListener("click", async () => {
-      if (!getSheetUrl()) {
-        showToast("Paste your Google Apps Script Web App URL first.");
-        return;
-      }
       await postToSheet({ action: "syncFullLedger", employees, assets: state.assets });
-      showToast("Pushed current ledger to Google Sheet.");
+      setDropdownOpen(false);
+      showToast("Reset sample records & synced.");
     });
-
-    const savedSheetUrl = localStorage.getItem(SHEET_URL_KEY) || "";
-    if (savedSheetUrl) {
-      sheetUrlInput.value = savedSheetUrl;
-      pullFromSheet();
-    }
 
     renderSpecFields(assetClassSelect.value);
     populateEmployeeSelects();
     renderAll();
     updateLoginVisibility();
+    pullFromSheet(false);
+
+    setInterval(() => {
+      if (!document.hidden && currentUser) {
+        pullFromSheet(false);
+      }
+    }, 60000);
   </script>
 </body>
 </html>
