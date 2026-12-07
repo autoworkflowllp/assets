@@ -1903,5 +1903,26 @@
   }
 })();
 </script>
+
+  <script>
+(function () {
+  var emailInput = document.getElementById('loginEmail');
+  var passInput = document.getElementById('loginPassword');
+
+  if (emailInput && !emailInput.parentElement.querySelector('.demo-hint-email')) {
+    var emailHint = document.createElement('div');
+    emailHint.className = 'spec-meta demo-hint-email';
+    emailHint.textContent = 'login ke liye ye Email dale - admin@gmail.com';
+    emailInput.insertAdjacentElement('afterend', emailHint);
+  }
+
+  if (passInput && !passInput.parentElement.querySelector('.demo-hint-pass')) {
+    var passHint = document.createElement('div');
+    passHint.className = 'spec-meta demo-hint-pass';
+    passHint.textContent = 'Password ke liye ye dale - ADMIN@@2027';
+    passInput.insertAdjacentElement('afterend', passHint);
+  }
+})();
+</script>
 </body>
 </html>
